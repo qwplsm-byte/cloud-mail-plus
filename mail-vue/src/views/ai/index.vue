@@ -1168,9 +1168,12 @@ function voiceActions(msg) {
   return (msg.plan || []).filter(action => isVoiceAction(action))
 }
 
-//音频存在对象存储, /oss/ 由 worker 直接流式返回, 同源可直接播放
+//音频存在对象存储, 后端 /oss/* 路由挂在 API 基础路径下, 地址必须带上前缀才能播放/下载
 function voiceUrl(action) {
-  return action && action.audioKey ? '/oss/' + action.audioKey : ''
+  if (!action || !action.audioKey) {
+    return ''
+  }
+  return `${import.meta.env.VITE_BASE_URL || ''}/oss/${action.audioKey}`
 }
 
 function voiceName(action) {
