@@ -100,6 +100,7 @@ const zh = {
 	driveNameInvalid: '名称不能包含 / \\ : * ? " < > | 等字符',
 	driveNameExists: '同级目录下已存在同名文件',
 	driveMoveIntoSelf: '不能移动到自身或其子目录',
+	driveCopyIntoSelf: '不能复制到自身或其子目录',
 	driveUploadEmpty: '上传文件不能为空',
 	passkeyChallengeExpired: '本次验证已过期, 请重新发起',
 	passkeyNotExist: '这个通行密钥未注册或已被删除',

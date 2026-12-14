@@ -452,6 +452,13 @@ const driveService = {
 			throw new BizError(t('driveFileNotExist'));
 		}
 
+		//不能把文件夹复制到自身或其子目录下, 否则递归复制会因新建的副本被再次枚举而不中止
+		for (const row of rows) {
+			if (targetId === row.driveId || await this.isDescendant(c, userId, targetId, row.driveId)) {
+				throw new BizError(t('driveCopyIntoSelf'));
+			}
+		}
+
 		let count = 0;
 		for (const row of rows) {
 			count += await this.copyNode(c, userId, row, targetId);
