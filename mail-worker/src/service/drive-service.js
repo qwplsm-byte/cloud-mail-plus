@@ -452,6 +452,13 @@ const driveService = {
 			throw new BizError(t('driveFileNotExist'));
 		}
 
+		//复制到自身或子目录会边复制边把新副本当成源继续遍历, 形成无限递归
+		for (const row of rows) {
+			if (targetId === row.driveId || await this.isDescendant(c, userId, targetId, row.driveId)) {
+				throw new BizError(t('driveMoveIntoSelf'));
+			}
+		}
+
 		let count = 0;
 		for (const row of rows) {
 			count += await this.copyNode(c, userId, row, targetId);

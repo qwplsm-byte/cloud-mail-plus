@@ -50,13 +50,17 @@ export async function email(message, env, ctx) {
 		}
 
 		const reader = message.raw.getReader();
+		const decoder = new TextDecoder();
 		let content = '';
 
 		while (true) {
 			const { done, value } = await reader.read();
 			if (done) break;
-			content += new TextDecoder().decode(value);
+			//多字节字符可能被拆到两个分块里, 必须保持流式解码状态
+			content += decoder.decode(value, { stream: true });
 		}
+
+		content += decoder.decode();
 
 		const email = await PostalMime.parse(content);
 

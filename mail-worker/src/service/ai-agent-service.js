@@ -1143,6 +1143,12 @@ const aiAgentService = {
 						continue;
 					}
 
+					//添加邮箱与 /account/add 一致按 account:add 权限判定, 不能只凭站点开关放行
+					if (action.type === 'addEmails' && !(await this.isAdmin(c, userId, 'account:add'))) {
+						results.push({ type: action.type, success: false, message: t('unauthorized') });
+						continue;
+					}
+
 					const created = action.type === 'addEmails'
 						? await this.addEmails(c, userId, action)
 						: await this.registerUsers(c, action);
