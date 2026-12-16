@@ -100,6 +100,7 @@ const en = {
 	driveNameInvalid: 'Name cannot contain / \\ : * ? " < > |',
 	driveNameExists: 'A file with the same name already exists in this folder',
 	driveMoveIntoSelf: 'Cannot move an item into itself or its subfolder',
+	driveCopyIntoSelf: 'Cannot copy an item into itself or its subfolder',
 	driveUploadEmpty: 'Uploaded file cannot be empty',
 	passkeyChallengeExpired: 'This verification has expired, please try again',
 	passkeyNotExist: 'This passkey is not registered or has been removed',

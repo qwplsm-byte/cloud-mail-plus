@@ -13,6 +13,7 @@ import telegramService from '../service/telegram-service';
 import aiService from '../service/ai-service';
 import aiAgentService from '../service/ai-agent-service';
 import webhookService from '../service/webhook-service';
+import { readStreamText } from '../utils/stream-utils';
 
 export async function email(message, env, ctx) {
 
@@ -49,14 +50,7 @@ export async function email(message, env, ctx) {
 			return;
 		}
 
-		const reader = message.raw.getReader();
-		let content = '';
-
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			content += new TextDecoder().decode(value);
-		}
+		const content = await readStreamText(message.raw);
 
 		const email = await PostalMime.parse(content);
 
