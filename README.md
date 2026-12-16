@@ -1,18 +1,17 @@
 <p align="center">
   <img src="doc/demo/logo.png" width="76" />
   <h1 align="center">CloudMail</h1>
-  <p align="center">一个域名，一套邮箱。网页 + 安卓 App，全部跑在 Cloudflare 上。</p>
+  <p align="center">一个域名，一套邮箱。网页端 + 移动端，全部跑在 Cloudflare 上。</p>
   <p align="center">
     <img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white" />
     <img src="https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white" />
-    <img src="https://img.shields.io/badge/Android-App-3ddc84?logo=android&logoColor=white" />
     <img src="https://img.shields.io/badge/License-MIT-blue" />
   </p>
 </p>
 
 ## 界面
 
-收件箱、侧边栏、邮件分类，实机截图：
+收件箱、侧边栏、邮件分类，移动端界面：
 
 <p align="center">
   <img src="doc/demo/app-inbox.jpg" width="31%" />
@@ -27,8 +26,7 @@
 填一个域名，就能拥有完整的邮箱服务，不需要服务器、不需要运维：
 
 - **后端**跑在 Cloudflare Workers，数据存 D1 / R2 / KV，免费额度即可起步
-- **网页端**打开即用，支持 PWA 添加到桌面
-- **安卓端**独立 App，与网页同源，可填任意后端地址
+- **网页端**打开即用，支持 PWA 添加到桌面，手机浏览器同样可用
 - **多域名**一套系统挂多个域名，随时追加
 - **AI 助手**能读邮件、做分类、执行动作、发语音
 - **数据自持**域名、数据库、对象存储都在部署者自己的 Cloudflare 账号
@@ -48,7 +46,7 @@
 | 语音 | AI 以日语口语回复语音消息 |
 | 网盘 | 文件上传、管理、AI 打标签归类 |
 | 管理 | 用户列表、权限控制、注册密钥、分析页、系统设置 |
-| 客户端 | 网页 / PWA / 安卓 App |
+| 客户端 | 网页 / PWA / 移动端适配 |
 | 外观 | 毛玻璃、浅色 / 深色 / 跟随系统 / 壁纸取色 |
 
 ---
@@ -119,20 +117,12 @@
 
 ---
 
-## 客户端
+## 客户端与适配
 
-**网页端**
-
-- 响应式布局，手机浏览器可用
+- 响应式布局，桌面、平板、手机浏览器都可用
 - PWA：可添加到桌面，离线壳缓存
 - 背景支持图片与视频，解码失败自动回退
-
-**安卓 App**
-
-- 包名 `com.cloudmail.app`，最低 Android 7.0（API 24）
-- 与网页同源，功能一致
-- 登录页可手动填写服务器地址，连哪个后端由你决定
-- 支持返回键、文件选择、下载与外部打开
+- 触屏与窄屏自动降低模糊，保证滚动流畅
 
 ---
 
@@ -140,19 +130,15 @@
 
 - 毛玻璃 / 液态玻璃视觉
 - 浅色、深色、跟随系统
-- 安卓壁纸取色，主题跟随手机
-- 触屏与窄屏自动降低模糊，保证流畅
 - 语言包按需加载，构建分包
 
 ---
 
 ## 连接自己的后端
 
-**App**：登录页填写服务器地址，例如 `https://mail.example.com`，保存后所有请求走该地址。
+网页端在构建时通过 `VITE_BASE_URL` 指定后端地址，例如 `https://mail.example.com`。
 
-**网页**：构建时通过 `VITE_BASE_URL` 指定后端地址。
-
-同一个客户端可以连不同部署，迁移或换域名不需要重新安装。
+同一个前端可以连不同部署，迁移或换域名只需要改构建变量，不用改代码。
 
 ---
 
@@ -252,11 +238,6 @@ pnpm dev
 cd mail-vue
 npm install
 npm run dev
-
-# 安卓端前端
-cd mail-app
-npm install
-npm run build
 ```
 
 前端环境变量（`mail-vue/.env.*`）：
@@ -267,28 +248,6 @@ npm run build
 | `VITE_BASE_URL` | 后端 API 地址 |
 | `VITE_PWA_NAME` | PWA 名称 |
 | `VITE_OUT_DIR` | 构建输出目录 |
-
----
-
-## 打包安卓 App
-
-```bash
-# 1. 构建 App 前端
-cd mail-app
-npm install
-npm run build
-
-# 2. 拷进安卓工程
-cd ../android-app
-rm -rf app/src/main/assets/web
-cp -r ../mail-app/dist app/src/main/assets/web
-
-# 3. 打包
-./gradlew assembleDebug
-# 产物：app/build/outputs/apk/debug/app-debug.apk
-```
-
-版本号在 `android-app/app/build.gradle` 的 `versionCode` / `versionName`，改完重新打包即可。
 
 ---
 
@@ -303,7 +262,7 @@ cp -r ../mail-app/dist app/src/main/assets/web
 | 缓存 | Cloudflare KV |
 | 前端 | Vue 3 + Vite + Element Plus + Pinia |
 | 富文本 / 邮件渲染 | 自研渲染 + 安全过滤 |
-| 客户端 | Android WebView |
+| 客户端 | 响应式网页 / PWA |
 | 发信 | Resend / Brevo / Cloudflare Email |
 | AI | Workers AI 或兼容 OpenAI 格式的接口 |
 | 语音 | Fish Audio |
@@ -342,8 +301,6 @@ cloud-mail-vue
 │   │   └── views               # 页面（email / ai / drive / user / setting …）
 │   └── vite.config.js
 │
-├── mail-app                    # 安卓端前端
-├── android-app                 # 安卓壳工程
 ├── doc                         # 截图与说明
 └── .github/workflows           # 自动部署
 ```
@@ -374,8 +331,8 @@ cloud-mail-vue
 **AI 不说话 / 不执行动作？**
 确认 `AI_MODEL` 可用，Workers AI 需要绑定 `ai`；用外部接口则填兼容 OpenAI 的地址与密钥。语音还需要 Fish Audio 的 key 与音色 ID。
 
-**App 连不上？**
-登录页服务器地址要带 `https://`，且后端已部署完成。自签证书或纯 HTTP 会被系统拦截。
+**手机浏览器打不开 / 样式错乱？**
+确认后端已部署完成、站点使用 HTTPS；窄屏下模糊效果会自动降低，若仍卡顿可关闭背景视频。
 
 **升级会不会丢数据？**
 不会。数据在 D1 / R2，工作流只更新代码；表结构变更由后端启动时自动迁移。
