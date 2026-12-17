@@ -295,6 +295,16 @@ const emailService = {
 			throw new BizError(t('disabledSend'), 403);
 		}
 
+		//附件数量必须在真正投递前校验: 原先的检查在邮件已发出、发送记录已入库之后,
+		//超限时报错会让用户以为发送失败而重试, 外部收件人收到重复邮件, 发件箱记录也缺附件
+		if (imageDataList.length > 10) {
+			throw new BizError(t('imageAttLimit'));
+		}
+
+		if (attachments?.length > 10) {
+			throw new BizError(t('attLimit'));
+		}
+
 		const userRow = await userService.selectById(c, userId);
 		const roleRow = await roleService.selectById(c, userRow.type);
 
@@ -477,17 +487,11 @@ const emailService = {
 
 		//保存内嵌附件
 		if (imageDataList.length > 0) {
-			if (imageDataList.length > 10) {
-				throw new BizError(t('imageAttLimit'));
-			}
 			await attService.saveArticleAtt(c, imageDataList, userId, accountId, emailResult.emailId);
 		}
 
 		//保存普通附件
 		if (attachments?.length > 0) {
-			if (attachments.length > 10) {
-				throw new BizError(t('attLimit'));
-			}
 			await attService.saveSendAtt(c, attachments, userId, accountId, emailResult.emailId);
 		}
 

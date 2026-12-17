@@ -452,6 +452,14 @@ const driveService = {
 			throw new BizError(t('driveFileNotExist'));
 		}
 
+		//不能复制到自身或其子目录: copyNode 会重新读取源文件夹的子节点,
+		//新副本被插入源目录后会再次被当成待复制节点, 递归无限自我复制直到 Worker 资源耗尽
+		for (const row of rows) {
+			if (targetId === row.driveId || await this.isDescendant(c, userId, targetId, row.driveId)) {
+				throw new BizError(t('driveMoveIntoSelf'));
+			}
+		}
+
 		let count = 0;
 		for (const row of rows) {
 			count += await this.copyNode(c, userId, row, targetId);
