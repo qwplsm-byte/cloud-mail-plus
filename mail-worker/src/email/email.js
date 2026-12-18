@@ -60,8 +60,10 @@ export async function email(message, env, ctx) {
 
 		const email = await PostalMime.parse(content);
 
+		//部分邮件(自动通知/畸形报文)没有 From 头, postal-mime 会给出 undefined, 后续直接取 address 会抛错导致整封邮件接收失败
+		const from = email.from || { address: '', name: '' };
 
-		const blockFlag = checkBlock(blackSubject, blackContent, blackFrom, email);
+		const blockFlag = checkBlock(blackSubject, blackContent, blackFrom, email, from);
 
 		if (blockFlag) {
 			message.setReject('Message rejected');
@@ -97,7 +99,7 @@ export async function email(message, env, ctx) {
 				return;
 			}
 
-			if(roleService.isBanEmail(banEmail, email.from.address)) {
+			if(roleService.isBanEmail(banEmail, from.address)) {
 				message.setReject('The recipient is disabled from receiving emails.');
 				return;
 			}
@@ -115,8 +117,8 @@ export async function email(message, env, ctx) {
 		const params = {
 			toEmail: message.to,
 			toName: toName,
-			sendEmail: email.from.address,
-			name: email.from.name || emailUtils.getName(email.from.address),
+			sendEmail: from.address,
+			name: from.name || emailUtils.getName(from.address),
 			subject: email.subject,
 			code: meta.code,
 			billAmount: meta.amount,
@@ -173,8 +175,8 @@ export async function email(message, env, ctx) {
 					account,
 					userId: account.userId,
 					emailId: emailRow.emailId,
-					fromEmail: email.from.address,
-					fromName: email.from.name,
+					fromEmail: from.address,
+					fromName: from.name,
 					subject: email.subject,
 					text: email.text || htmlToText(email.html),
 					headers: message.headers
@@ -254,7 +256,7 @@ function htmlToText(html) {
 		.trim();
 }
 
-function checkBlock(blackSubjectStr, blackContentStr, blackFromStr, email) {
+function checkBlock(blackSubjectStr, blackContentStr, blackFromStr, email, from) {
 
 	const blackFromList = blackFromStr ? blackFromStr.split(',') : []
 	const blackContentList = blackContentStr ? blackContentStr.split(',') : []
@@ -273,7 +275,7 @@ function checkBlock(blackSubjectStr, blackContentStr, blackFromStr, email) {
 	}
 
 	for (const blackFrom of blackFromList) {
-		if (email.from.address === blackFrom || emailUtils.getDomain(email.from.address) === blackFrom) {
+		if (from.address === blackFrom || emailUtils.getDomain(from.address) === blackFrom) {
 			return true
 		}
 	}
