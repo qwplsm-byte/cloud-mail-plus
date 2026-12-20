@@ -42,6 +42,8 @@ const requirePerms = [
 	'/allEmail/latest',
 	'/setting/setBackground',
 	'/setting/deleteBackground',
+	'/setting/setLayoutBackground',
+	'/setting/deleteLayoutBackground',
 	'/setting/presignUpload',
 	'/setting/set',
 	'/setting/query',
@@ -85,12 +87,17 @@ const premKey = {
 	'all-email:query': ['/allEmail/list','/allEmail/latest'],
 	'all-email:delete': ['/allEmail/delete','/allEmail/batchDelete'],
 	'setting:query': ['/setting/query'],
-	'setting:set': ['/setting/set', '/setting/setBackground','/setting/deleteBackground','/setting/presignUpload','/setting/setBlacklist','/setting/testAi'],
+	'setting:set': ['/setting/set', '/setting/setBackground','/setting/deleteBackground','/setting/setLayoutBackground','/setting/deleteLayoutBackground','/setting/presignUpload','/setting/setBlacklist','/setting/testAi'],
 	'analysis:query': ['/analysis/echarts'],
 	'reg-key:add': ['/regKey/add'],
 	'reg-key:query': ['/regKey/list','/regKey/history'],
 	'reg-key:delete': ['/regKey/delete','/regKey/clearNotUse'],
 };
+
+//路由是否需要按钮权限: 与中间件共用同一份配置, 便于单元测试覆盖新增受限路由
+export function isRequirePermPath(path) {
+	return requirePerms.some(item => path.startsWith(item));
+}
 
 app.use('*', async (c, next) => {
 
@@ -134,11 +141,7 @@ app.use('*', async (c, next) => {
 		throw new BizError(t('authExpired'), 401);
 	}
 
-	const permIndex = requirePerms.findIndex(item => {
-		return path.startsWith(item);
-	});
-
-	if (permIndex > -1) {
+	if (isRequirePermPath(path)) {
 
 		const permKeys = await permService.userPermKeys(c, authInfo.user.userId);
 
