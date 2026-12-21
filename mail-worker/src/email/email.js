@@ -60,6 +60,10 @@ export async function email(message, env, ctx) {
 
 		const email = await PostalMime.parse(content);
 
+		//群发、退信这类邮件可能没有可解析的 From 头, postal-mime 此时不返回 from;
+		//直接读 email.from.address 会抛 TypeError, 导致整封邮件收件失败(邮件丢失)
+		const fromAddress = email.from?.address || '';
+		const fromName = email.from?.name || '';
 
 		const blockFlag = checkBlock(blackSubject, blackContent, blackFrom, email);
 
@@ -97,7 +101,7 @@ export async function email(message, env, ctx) {
 				return;
 			}
 
-			if(roleService.isBanEmail(banEmail, email.from.address)) {
+			if(roleService.isBanEmail(banEmail, fromAddress)) {
 				message.setReject('The recipient is disabled from receiving emails.');
 				return;
 			}
@@ -115,8 +119,8 @@ export async function email(message, env, ctx) {
 		const params = {
 			toEmail: message.to,
 			toName: toName,
-			sendEmail: email.from.address,
-			name: email.from.name || emailUtils.getName(email.from.address),
+			sendEmail: fromAddress,
+			name: fromName || emailUtils.getName(fromAddress),
 			subject: email.subject,
 			code: meta.code,
 			billAmount: meta.amount,
@@ -173,8 +177,8 @@ export async function email(message, env, ctx) {
 					account,
 					userId: account.userId,
 					emailId: emailRow.emailId,
-					fromEmail: email.from.address,
-					fromName: email.from.name,
+					fromEmail: fromAddress,
+					fromName: fromName,
 					subject: email.subject,
 					text: email.text || htmlToText(email.html),
 					headers: message.headers
@@ -272,8 +276,10 @@ function checkBlock(blackSubjectStr, blackContentStr, blackFromStr, email) {
 		}
 	}
 
+	const fromAddress = email.from?.address || '';
+
 	for (const blackFrom of blackFromList) {
-		if (email.from.address === blackFrom || emailUtils.getDomain(email.from.address) === blackFrom) {
+		if (fromAddress === blackFrom || emailUtils.getDomain(fromAddress) === blackFrom) {
 			return true
 		}
 	}
