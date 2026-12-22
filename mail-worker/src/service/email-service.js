@@ -290,6 +290,16 @@ const emailService = {
 
 		let { imageDataList, html } = await attService.toImageUrlHtml(c, content);
 
+		//数量上限必须在真正发信前校验: 发信/落库之后再抛错会让邮件已投递却提示失败,
+		//用户重试会造成重复发送, 同时本地副本永远缺少附件记录
+		if (imageDataList.length > 10) {
+			throw new BizError(t('imageAttLimit'));
+		}
+
+		if (attachments?.length > 10) {
+			throw new BizError(t('attLimit'));
+		}
+
 		//判断是否关闭发件功能
 		if (send === settingConst.send.CLOSE) {
 			throw new BizError(t('disabledSend'), 403);
@@ -477,17 +487,11 @@ const emailService = {
 
 		//保存内嵌附件
 		if (imageDataList.length > 0) {
-			if (imageDataList.length > 10) {
-				throw new BizError(t('imageAttLimit'));
-			}
 			await attService.saveArticleAtt(c, imageDataList, userId, accountId, emailResult.emailId);
 		}
 
 		//保存普通附件
 		if (attachments?.length > 0) {
-			if (attachments.length > 10) {
-				throw new BizError(t('attLimit'));
-			}
 			await attService.saveSendAtt(c, attachments, userId, accountId, emailResult.emailId);
 		}
 
