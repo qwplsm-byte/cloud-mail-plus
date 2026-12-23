@@ -50,13 +50,16 @@ export async function email(message, env, ctx) {
 		}
 
 		const reader = message.raw.getReader();
+		//必须用流式解码: 分块点可能落在一个多字节字符中间, 逐块独立解码会把该字符解成乱码
+		const decoder = new TextDecoder();
 		let content = '';
 
 		while (true) {
 			const { done, value } = await reader.read();
 			if (done) break;
-			content += new TextDecoder().decode(value);
+			content += decoder.decode(value, { stream: true });
 		}
+		content += decoder.decode();
 
 		const email = await PostalMime.parse(content);
 

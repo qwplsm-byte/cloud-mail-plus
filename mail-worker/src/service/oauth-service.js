@@ -7,13 +7,25 @@ import loginService from "./login-service";
 import cryptoUtils from "../utils/crypto-utils";
 import settingService from "./setting-service";
 import {t} from '../i18n/i18n';
+import jwtUtils from '../utils/jwt-utils';
+
+//绑定邮箱的短时凭证有效期: 只够用户走完"选邮箱"这一步
+const BIND_TICKET_TTL = 10 * 60;
 
 const oauthService = {
 
 	async bindUser(c, params) {
 
-		const { email, oauthUserId, code } = params;
+		const { email, ticket, code } = params;
 
+		//oauthUserId 是服务商侧的公开标识, 不能当作身份证明; 必须验平台签发的短时凭证
+		const ticketPayload = ticket ? await jwtUtils.verifyToken(c, ticket) : null;
+
+		if (!ticketPayload?.oauthUserId) {
+			throw new BizError(t('oauthBindExpired'));
+		}
+
+		const oauthUserId = String(ticketPayload.oauthUserId);
 		const oauthRow = await this.getById(c, oauthUserId);
 
 		if (!oauthRow) {
@@ -30,7 +42,7 @@ const oauthService = {
 
 		userRow = await userService.selectByEmail(c, email);
 
-		orm(c).update(oauth).set({ userId: userRow.userId }).where(eq(oauth.oauthUserId, oauthUserId)).run();
+		await orm(c).update(oauth).set({ userId: userRow.userId }).where(eq(oauth.oauthUserId, oauthUserId)).run();
 		const jwtToken = await loginService.login(c, { email, password: null }, true);
 
 		return { userInfo: oauthRow, token: jwtToken}
@@ -189,7 +201,9 @@ const oauthService = {
 		const userRow = await userService.selectByIdIncludeDel(c, oauthRow.userId);
 
 		if (!userRow) {
-			return { userInfo: oauthRow, token: null };
+			//还没绑邮箱: 签发短时绑定凭证(而不是把裸 oauthUserId 交给前端), 绑定接口凭它确认身份
+			const bindTicket = await jwtUtils.generateToken(c, { oauthUserId: oauthRow.oauthUserId }, BIND_TICKET_TTL);
+			return { userInfo: oauthRow, token: null, bindTicket };
 		}
 
 		const JwtToken = await loginService.login(c, { email: userRow.email, password: null }, true);
