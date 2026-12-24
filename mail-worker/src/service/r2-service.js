@@ -143,6 +143,11 @@ const r2Service = {
 
 		const storageType = await this.storageType(c);
 
+		//S3 兼容存储没有 Worker 绑定, 必须走 SDK 读取; 否则会误读 KV, 网盘下载与附件全部查不到
+		if (storageType === 'S3') {
+			return await s3Service.getObj(c, key);
+		}
+
 		if (storageType !== 'R2' || !c.env?.r2) {
 			return await kvObjService.getObj(c, key);
 		}
