@@ -290,6 +290,16 @@ const emailService = {
 
 		let { imageDataList, html } = await attService.toImageUrlHtml(c, content);
 
+		//附件数量必须在真正发信前校验: 发信/落库之后再抛错会让邮件已投递却提示失败,
+		//用户重试会造成重复发送, 本地发送记录也会缺少附件
+		if (imageDataList.length > 10) {
+			throw new BizError(t('imageAttLimit'));
+		}
+
+		if (attachments?.length > 10) {
+			throw new BizError(t('attLimit'));
+		}
+
 		//判断是否关闭发件功能
 		if (send === settingConst.send.CLOSE) {
 			throw new BizError(t('disabledSend'), 403);
@@ -477,17 +487,11 @@ const emailService = {
 
 		//保存内嵌附件
 		if (imageDataList.length > 0) {
-			if (imageDataList.length > 10) {
-				throw new BizError(t('imageAttLimit'));
-			}
 			await attService.saveArticleAtt(c, imageDataList, userId, accountId, emailResult.emailId);
 		}
 
 		//保存普通附件
 		if (attachments?.length > 0) {
-			if (attachments.length > 10) {
-				throw new BizError(t('attLimit'));
-			}
 			await attService.saveSendAtt(c, attachments, userId, accountId, emailResult.emailId);
 		}
 
@@ -573,7 +577,7 @@ const emailService = {
 
 	async sendByBrevo(apiKey, params) {
 		//Brevo 事务邮件不支持 CID 内嵌图片, 正文图片需换成 data URI 或对象存储外链
-		const html = this.toBrevoHtml(params.html, params.imageDataList, params.r2Domain);
+		const html = await this.toBrevoHtml(params.html, params.imageDataList, params.r2Domain);
 
 		const sendForm = {
 			sender: { name: params.name, email: params.accountEmail },
@@ -628,7 +632,7 @@ const emailService = {
 		};
 	},
 
-	toBrevoHtml(html, imageDataList = [], r2Domain) {
+	async toBrevoHtml(html, imageDataList = [], r2Domain) {
 		if (!html) {
 			return html;
 		}
@@ -649,10 +653,23 @@ const emailService = {
 				continue;
 			}
 
-			if (image.content) {
+			//编辑器里的 base64 图片直接转 data URI
+			if (typeof image.content === 'string' && image.content) {
 				img.setAttribute('src', `data:${image.mimeType || 'image/png'};base64,${image.content}`);
-			} else if (ossDomain && image.key) {
+				continue;
+			}
+
+			//站内图片的 content 是二进制(ArrayBuffer), 拼进 data URI 只会得到 "[object ArrayBuffer]";
+			//优先用已托管的对象存储外链
+			if (ossDomain && image.key) {
 				img.setAttribute('src', `${ossDomain}/${image.key}`);
+				continue;
+			}
+
+			const base64 = await this.toAttachmentBase64(image);
+
+			if (base64) {
+				img.setAttribute('src', `data:${image.mimeType || 'image/png'};base64,${base64}`);
 			}
 		}
 

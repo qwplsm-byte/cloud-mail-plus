@@ -49,19 +49,14 @@ export async function email(message, env, ctx) {
 			return;
 		}
 
-		const reader = message.raw.getReader();
-		let content = '';
-
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			content += new TextDecoder().decode(value);
-		}
+		const content = await readRawText(message.raw);
 
 		const email = await PostalMime.parse(content);
 
+		//部分通知类/畸形邮件没有 From 头, postal-mime 会返回 undefined
+		const from = senderOf(email);
 
-		const blockFlag = checkBlock(blackSubject, blackContent, blackFrom, email);
+		const blockFlag = checkBlock(blackSubject, blackContent, blackFrom, email, from);
 
 		if (blockFlag) {
 			message.setReject('Message rejected');
@@ -97,7 +92,7 @@ export async function email(message, env, ctx) {
 				return;
 			}
 
-			if(roleService.isBanEmail(banEmail, email.from.address)) {
+			if(roleService.isBanEmail(banEmail, from.address)) {
 				message.setReject('The recipient is disabled from receiving emails.');
 				return;
 			}
@@ -115,8 +110,8 @@ export async function email(message, env, ctx) {
 		const params = {
 			toEmail: message.to,
 			toName: toName,
-			sendEmail: email.from.address,
-			name: email.from.name || emailUtils.getName(email.from.address),
+			sendEmail: from.address,
+			name: from.name || emailUtils.getName(from.address),
 			subject: email.subject,
 			code: meta.code,
 			billAmount: meta.amount,
@@ -167,14 +162,14 @@ export async function email(message, env, ctx) {
 		emailRow = await emailService.completeReceive({ env }, account ? emailConst.status.RECEIVE : emailConst.status.NOONE, emailRow.emailId);
 
 		//AI 邮件聊天: 新邮件交给爱蜜莉雅自己判断要不要回; 只有落进她邮箱主人的账号才会真的回, 由服务里判定
-		if (account && aiMailStatus) {
+		if (account && aiMailStatus && from.address) {
 			ctx.waitUntil(
 				aiAgentService.autoReplyMail({ env }, {
 					account,
 					userId: account.userId,
 					emailId: emailRow.emailId,
-					fromEmail: email.from.address,
-					fromName: email.from.name,
+					fromEmail: from.address,
+					fromName: from.name,
 					subject: email.subject,
 					text: email.text || htmlToText(email.html),
 					headers: message.headers
@@ -239,6 +234,32 @@ export async function email(message, env, ctx) {
 	}
 }
 
+//流式读取原始邮件并解码为文本: 必须复用同一个 TextDecoder 且开启 stream,
+//否则分块边界落在多字节字符中间时, 该字符会被解成乱码
+export async function readRawText(stream) {
+
+	const reader = stream.getReader();
+	const decoder = new TextDecoder();
+	let content = '';
+
+	while (true) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		content += decoder.decode(value, { stream: true });
+	}
+
+	return content + decoder.decode();
+}
+
+//没有 From 头的邮件 postal-mime 会返回 undefined, 后续读取 address 会直接抛错
+export function senderOf(parsedEmail) {
+	const from = parsedEmail?.from || {};
+	return {
+		address: typeof from.address === 'string' ? from.address : '',
+		name: typeof from.name === 'string' ? from.name : ''
+	};
+}
+
 //纯文本正文为空时用 HTML 去标签兜底, 让模型至少有内容可读
 function htmlToText(html) {
 
@@ -254,7 +275,7 @@ function htmlToText(html) {
 		.trim();
 }
 
-function checkBlock(blackSubjectStr, blackContentStr, blackFromStr, email) {
+function checkBlock(blackSubjectStr, blackContentStr, blackFromStr, email, from) {
 
 	const blackFromList = blackFromStr ? blackFromStr.split(',') : []
 	const blackContentList = blackContentStr ? blackContentStr.split(',') : []
@@ -273,7 +294,7 @@ function checkBlock(blackSubjectStr, blackContentStr, blackFromStr, email) {
 	}
 
 	for (const blackFrom of blackFromList) {
-		if (email.from.address === blackFrom || emailUtils.getDomain(email.from.address) === blackFrom) {
+		if (from.address === blackFrom || emailUtils.getDomain(from.address) === blackFrom) {
 			return true
 		}
 	}
