@@ -31,6 +31,13 @@ export default function sanitizeEmailHtml(html) {
 
 			if (URL_ATTRS.includes(name) && DANGEROUS_URL.test(value)) {
 				el.removeAttribute(attr.name);
+				return;
+			}
+
+			//属性值里的尖括号必须去掉: 渲染端按正则裁掉 <body> 标签, 会从属性内部的 > 处断开,
+			//残留的半截标签(如 <img onerror=...>)会变成可执行元素
+			if (/[<>]/.test(String(attr.value || ''))) {
+				el.setAttribute(attr.name, String(attr.value).replace(/[<>]/g, ''));
 			}
 		});
 	});

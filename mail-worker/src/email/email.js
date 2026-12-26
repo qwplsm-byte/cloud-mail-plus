@@ -49,14 +49,7 @@ export async function email(message, env, ctx) {
 			return;
 		}
 
-		const reader = message.raw.getReader();
-		let content = '';
-
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			content += new TextDecoder().decode(value);
-		}
+		const content = await readRawMessage(message.raw);
 
 		const email = await PostalMime.parse(content);
 
@@ -237,6 +230,22 @@ export async function email(message, env, ctx) {
 		console.error('邮件接收异常: ', e);
 		throw e
 	}
+}
+
+//读取原始邮件报文: 必须用流式解码, 否则被分块切断的多字节字符(中文/emoji)会在接缝处变成乱码并永久写入数据库
+export async function readRawMessage(raw) {
+
+	const reader = raw.getReader();
+	const decoder = new TextDecoder();
+	let content = '';
+
+	while (true) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		content += decoder.decode(value, { stream: true });
+	}
+
+	return content + decoder.decode();
 }
 
 //纯文本正文为空时用 HTML 去标签兜底, 让模型至少有内容可读
